@@ -242,7 +242,7 @@
 <script>
 (function () {
   const KEY = 'acvs-crm-v1';
-  const VERSION = 'v6.1';
+  const VERSION = 'v6.2';
   const root = document.getElementById('app');
 
   const TYPES = ['Installateur', 'Revendeur', 'Spécialiste poêle', 'Négoce matériaux', "Bureau d'études", 'Autre'];
@@ -1415,7 +1415,7 @@
   function etatDictee(txt) {
     const b = root.querySelector('[data-dicter]');
     if (b) {
-      b.textContent = dicteActive ? '■ Arrêter la dictée' : '🎤 Dicter';
+      b.textContent = dicteActive ? '■ Arrêter la dictée' : (IOS ? '🎤 Dicter avec le clavier' : '🎤 Dicter');
       b.classList.toggle('rec', dicteActive);
     }
     const p = root.querySelector('#dictee-etat');
@@ -1434,11 +1434,24 @@
     if (fv) { fv.cr = z.value; gardeBrouillon(); }
   }
 
+  // Sur iPhone, Safari refuse la reconnaissance vocale dans cette page :
+  // le bouton ouvre alors la zone de notes et le clavier, et c'est le micro
+  // du clavier qui dicte. Le texte est garde sur le telephone a chaque mot.
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function dicteeClavier() {
+    const z = root.querySelector('#f_cr');
+    if (!z) return;
+    if (z.value && !/\s$/.test(z.value)) z.value += ' ';
+    z.focus();
+    try { z.setSelectionRange(z.value.length, z.value.length); } catch (e) { /* ancien navigateur */ }
+    if (z.scrollIntoView) z.scrollIntoView({ block: 'center' });
+    etatDictee('Touchez le 🎤 en bas à droite du clavier et parlez. Après une pause, retouchez-le : '
+      + 'votre texte reste en place et il est gardé au fur et à mesure.');
+  }
+
   function demarreDictee() {
-    if (!Reco) {
-      toast('Dictée non disponible ici — utilisez le micro du clavier');
-      return;
-    }
+    if (IOS || !Reco) { dicteeClavier(); return; }
     if (!reco) {
       reco = new Reco();
       reco.lang = 'fr-FR';
@@ -1457,7 +1470,7 @@
       reco.onerror = (ev) => {
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed' || ev.error === 'audio-capture') {
           dicteActive = false;
-          etatDictee('Micro refusé dans cette page. Touchez la zone de texte et utilisez le micro du clavier : le texte est enregistré au fur et à mesure.');
+          dicteeClavier();
         }
         // 'no-speech' ou 'network' : on laisse onend relancer.
       };
@@ -1522,7 +1535,7 @@
       <label><span class="lb">Ce que j'ai fait</span>
         <textarea id="f_cr" class="cr-dictee" data-cle="${esc(fv.cle)}" placeholder="Dictez ou tapez vos notes en vrac.">${esc(fv.cr || '')}</textarea></label>
       <div class="acts" style="margin:-6px 0 4px">
-        <button type="button" class="b grow ${dicteActive ? 'rec' : ''}" data-dicter>${dicteActive ? '■ Arrêter la dictée' : '🎤 Dicter'}</button>
+        <button type="button" class="b grow ${dicteActive ? 'rec' : ''}" data-dicter>${dicteActive ? '■ Arrêter la dictée' : (IOS ? '🎤 Dicter avec le clavier' : '🎤 Dicter')}</button>
         ${fv.cr ? '<button type="button" class="b" data-vider-cr>Effacer</button>' : ''}
       </div>
       <div class="note" id="dictee-etat" style="margin:0 0 12px;min-height:1em"></div>
