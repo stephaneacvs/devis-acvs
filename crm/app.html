@@ -242,7 +242,7 @@
 <script>
 (function () {
   const KEY = 'acvs-crm-v1';
-  const VERSION = 'v6.4';
+  const VERSION = 'v6.5';
   const root = document.getElementById('app');
 
   const TYPES = ['Installateur', 'Revendeur', 'Spécialiste poêle', 'Négoce matériaux', "Bureau d'études", 'Autre'];
@@ -1576,6 +1576,9 @@
 
     const opts = db.comptes.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
     modal = () => coquille(v ? 'Modifier la visite' : 'Enregistrer une visite', `
+      <label><span class="lb">Chercher le compte</span>
+        <input id="f_cptq" type="search" placeholder="Tapez les premières lettres du nom ou de la ville" autocomplete="off"></label>
+      <div class="card" id="cpt-res" style="display:none;margin:-6px 0 12px"></div>
       <label><span class="lb">Compte</span><select id="f_cpt">
         ${v ? '' : `<option value="${NOUVEAU}" ${fv.compteId === NOUVEAU ? 'selected' : ''}>+ Nouveau compte (prospect)…</option>`}
         ${opts.map((c) => `<option value="${c.id}" ${c.id === fv.compteId ? 'selected' : ''}>${esc(c.nom)}</option>`).join('')}
@@ -1882,6 +1885,36 @@
       const e = root.querySelector('#' + idc);
       if (e && fv) { e.oninput = recolteBrouillon; e.onchange = recolteBrouillon; }
     });
+    // Recherche de compte par lettres dans la fiche visite.
+    const cq = root.querySelector('#f_cptq');
+    if (cq && fv) cq.oninput = () => {
+      const zr = root.querySelector('#cpt-res');
+      const q = sansAccent(cq.value);
+      if (!q) { zr.style.display = 'none'; zr.innerHTML = ''; return; }
+      const trouves = db.comptes.map((c) => {
+        const n = sansAccent(c.nom), vi = sansAccent(c.ville);
+        const rang = n.startsWith(q) ? 0 : n.split(' ').some((m) => m.startsWith(q)) ? 1
+          : n.includes(q) ? 2 : vi.startsWith(q) ? 3 : -1;
+        return { c: c, rang: rang };
+      }).filter((x) => x.rang >= 0)
+        .sort((a, b) => a.rang - b.rang || a.c.nom.localeCompare(b.c.nom, 'fr')).slice(0, 8);
+      const nouveau = !root.querySelector('[data-save-visite]').dataset.saveVisite;
+      zr.innerHTML = trouves.map((x) => `<div class="row tap" data-pick="${x.c.id}">
+          <div class="grow"><div class="name">${esc(x.c.nom)}</div>
+          <div class="sub">${esc(x.c.ville || '')}${x.c.dept ? ' (' + esc(x.c.dept) + ')' : ''} · ${esc(x.c.statut || '')}</div></div></div>`).join('')
+        + (nouveau ? `<div class="row tap" data-pick-new><div class="grow"><div class="name" style="color:var(--pine)">+ Créer « ${esc(cq.value.trim())} »</div>
+          <div class="sub">Nouveau compte prospect</div></div></div>` : '')
+        + (!trouves.length && !nouveau ? '<div class="empty">Aucun compte trouvé.</div>' : '');
+      zr.style.display = '';
+      zr.querySelectorAll('[data-pick]').forEach((e) => e.onclick = () => {
+        root.querySelector('#f_cpt').value = e.dataset.pick; recolteBrouillon(); dessine();
+        toast('Compte : ' + nomCompte(fv.compteId));
+      });
+      const pn = zr.querySelector('[data-pick-new]');
+      if (pn) pn.onclick = () => {
+        root.querySelector('#f_cpt').value = NOUVEAU; recolteBrouillon(); fv.nNom = cq.value.trim(); gardeBrouillon(); dessine();
+      };
+    };
     const selCpt = root.querySelector('#f_cpt');
     if (selCpt && fv && root.querySelector('#f_cr')) selCpt.onchange = () => {
       const avant = fv.compteId; recolteBrouillon();
