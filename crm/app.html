@@ -242,7 +242,7 @@
 <script>
 (function () {
   const KEY = 'acvs-crm-v1';
-  const VERSION = 'v6';
+  const VERSION = 'v6.1';
   const root = document.getElementById('app');
 
   const TYPES = ['Installateur', 'Revendeur', 'Spécialiste poêle', 'Négoce matériaux', "Bureau d'études", 'Autre'];
@@ -274,7 +274,7 @@
   const jours = (d) => Math.round((new Date(d + 'T00:00') - new Date(auj() + 'T00:00')) / 86400000);
   const decale = (d, n) => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
   const pct = (t) => t ? Math.round(t * 10000) / 100 : '';
-  const CARTES_DEFAUT = ['EDILKAMIN', 'IT CAMINI', 'LE BOUSCATIER', 'SUIVI PROS'];
+  const CARTES_DEFAUT = ['EDILKAMIN', 'MT CAMINI', 'LE BOUSCATIER', 'SUIVI PROS'];
   const OBJETS_DEFAUT = ['Prise de contact', 'Présentation de gamme', 'Envoi de tarif',
     'Envoi de documentation', 'Relance de devis', 'Prise de commande',
     'Formation produit', 'Litige ou SAV', 'Reprise de contact'];
@@ -366,8 +366,16 @@
       if (k.tel && !k.fixe && !k.portable) { k[routeTel(k.tel)] = k.tel; k.tel = ''; }
     });
     let bascule = 0;
+    // Correction du nom de carte : IT CAMINI devient MT CAMINI partout.
+    const renomme = (l) => l.map((m) => /^it\s*camini$/i.test(String(m).trim()) ? 'MT CAMINI' : m)
+      .filter((m, i, t) => t.indexOf(m) === i);
+    const avantCartes = JSON.stringify(db.cartes);
+    db.cartes = renomme(db.cartes);
+    if (JSON.stringify(db.cartes) !== avantCartes) bascule++;
     db.comptes.forEach((c) => {
       c.cartes = versListe(c.cartes);
+      const r = renomme(c.cartes);
+      if (r.join('|') !== c.cartes.join('|')) { c.cartes = r; bascule++; }
       const dejaLa = db.contacts.some((k) => k.compteId === c.id);
       if (!dejaLa && (c.contact || c.tel || c.email)) {
         const k = { id: uid(), compteId: c.id, nom: c.contact || 'Contact principal',
