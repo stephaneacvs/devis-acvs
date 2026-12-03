@@ -242,7 +242,7 @@
 <script>
 (function () {
   const KEY = 'acvs-crm-v1';
-  const VERSION = 'v6.3';
+  const VERSION = 'v6.4';
   const root = document.getElementById('app');
 
   const TYPES = ['Installateur', 'Revendeur', 'Spécialiste poêle', 'Négoce matériaux', "Bureau d'études", 'Autre'];
@@ -346,6 +346,7 @@
       const v = secours || await litBrut();
       recupere = !!secours;
       if (v) db = Object.assign({ comptes: [], contacts: [], visites: [], affaires: [], cartes: [], objets: [] }, JSON.parse(v));
+      memoriseConnus(db);
       normalise();
     } catch (e) { detail = (e && e.message) || String(e); }
     pret = true;
@@ -389,6 +390,48 @@
     if (bascule) sauve();
   }
 
+  /* ------------------------------------------------ ajouts venus de l'exterieur */
+  // connus = identifiants deja vus dans la feuille. Une ligne de la feuille
+  // inconnue d'ici est un ajout exterieur (Claude, autre appareil) : on la garde.
+  // Une ligne connue mais absente d'ici a ete supprimee ici : on ne la remet pas.
+  const TABLES = ['comptes', 'contacts', 'visites', 'affaires'];
+  let connus = {};
+  function memoriseConnus(d) {
+    connus = {};
+    TABLES.forEach((t) => (d[t] || []).forEach((x) => { if (x && x.id) connus[x.id] = 1; }));
+  }
+  async function fusionneDistant() {
+    const brut = await appel('lireDonnees');
+    if (!brut) return 0;
+    const dist = JSON.parse(brut);
+    let n = 0;
+    TABLES.forEach((t) => {
+      const ici = {};
+      db[t].forEach((x) => { ici[x.id] = 1; });
+      (dist[t] || []).forEach((x) => {
+        if (x && x.id && !ici[x.id] && !connus[x.id]) {
+          if (t === 'comptes') x.cartes = versListe(x.cartes);
+          db[t].push(x); n++;
+        }
+      });
+    });
+    ['cartes', 'objets'].forEach((t) => (dist[t] || []).forEach((m) => {
+      if (m && db[t].indexOf(m) < 0) db[t].push(m);
+    }));
+    TABLES.forEach((t) => (dist[t] || []).forEach((x) => { if (x && x.id) connus[x.id] = 1; }));
+    return n;
+  }
+  // Quand vous revenez sur l'appli, elle relit la feuille pour afficher
+  // les visites et comptes ajoutes entre-temps (si rien n'est en cours ici).
+  async function rafraichit() {
+    if (mode !== 'drive' || !pret || modal || modifie) return;
+    try {
+      const n = await fusionneDistant();
+      if (n) { normalise(); toast(n + ' ajout' + (n > 1 ? 's' : '') + ' récupéré' + (n > 1 ? 's' : '') + ' depuis la feuille'); }
+    } catch (e) { /* hors reseau : on reessaiera au prochain retour */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') rafraichit(); });
+
   let enAttente = null;
   function sauve() {
     modifie = true;
@@ -408,9 +451,15 @@
   async function ecris(annonce) {
     clearTimeout(enAttente);
     clearTimeout(reessai);
+    try {
+      // Avant d'ecrire, on recupere ce qui a ete ajoute dans la feuille depuis
+      // l'ouverture (par Claude ou un autre appareil) pour ne pas l'effacer.
+      if (mode === 'drive') await fusionneDistant();
+    } catch (e) { /* lecture impossible : on ecrit quand meme, la copie de secours protege */ }
     const txt = JSON.stringify(db);
     try {
       await ecritBrut(txt);
+      memoriseConnus(db);
       modifie = false;
       stocke.efface(SECOURS);
       heureEnr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
