@@ -242,7 +242,7 @@
 <script>
 (function () {
   const KEY = 'acvs-crm-v1';
-  const VERSION = 'v6.2';
+  const VERSION = 'v6.3';
   const root = document.getElementById('app');
 
   const TYPES = ['Installateur', 'Revendeur', 'Spécialiste poêle', 'Négoce matériaux', "Bureau d'études", 'Autre'];
@@ -1385,7 +1385,9 @@
   let fv = null;
   const BROUILLON = 'acvs-crm-brouillon';
   const CHAMPS_VISITE = { f_cpt: 'compteId', f_date: 'date', f_ctype: 'type', f_rdv: 'rdv',
-    f_objet: 'objet', f_cr: 'cr', f_action: 'action', f_adate: 'actionDate' };
+    f_objet: 'objet', f_cr: 'cr', f_action: 'action', f_adate: 'actionDate',
+    f_nnom: 'nNom', f_nville: 'nVille', f_ndept: 'nDept', f_ntype: 'nType' };
+  const NOUVEAU = '__nouveau';
 
   function recolteBrouillon() {
     if (!fv) return;
@@ -1526,8 +1528,15 @@
     const opts = db.comptes.slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
     modal = () => coquille(v ? 'Modifier la visite' : 'Enregistrer une visite', `
       <label><span class="lb">Compte</span><select id="f_cpt">
+        ${v ? '' : `<option value="${NOUVEAU}" ${fv.compteId === NOUVEAU ? 'selected' : ''}>+ Nouveau compte (prospect)…</option>`}
         ${opts.map((c) => `<option value="${c.id}" ${c.id === fv.compteId ? 'selected' : ''}>${esc(c.nom)}</option>`).join('')}
       </select></label>
+      ${fv.compteId === NOUVEAU ? `<div class="card" style="padding:12px 12px 0;margin:-4px 0 12px;background:var(--pine-soft);border-color:#CFE0D8">
+        ${champ('f_nnom', 'Raison sociale du nouveau compte', fv.nNom || '')}
+        <div class="pair">${champ('f_nville', 'Ville', fv.nVille || '')}${champ('f_ndept', 'Département', fv.nDept || '')}</div>
+        ${choix('f_ntype', 'Type', fv.nType || TYPES[0], TYPES)}
+        <div class="note" style="margin:-6px 0 12px">Le compte est créé en « Prospect » à l'enregistrement de la visite. Vous compléterez la fiche plus tard.</div>
+      </div>` : ''}
       <datalist id="dl_objets">${db.objets.map((o) => `<option value="${esc(o)}"></option>`).join('')}</datalist>
       <div class="pair">${champ('f_date', 'Date de la visite', fv.date, 'date')}${choix('f_ctype', 'Nature', fv.type, CONTACTS)}</div>
       ${choix('f_rdv', 'Rendez-vous', fv.rdv || RDV[0], RDV)}
@@ -1824,6 +1833,11 @@
       const e = root.querySelector('#' + idc);
       if (e && fv) { e.oninput = recolteBrouillon; e.onchange = recolteBrouillon; }
     });
+    const selCpt = root.querySelector('#f_cpt');
+    if (selCpt && fv && root.querySelector('#f_cr')) selCpt.onchange = () => {
+      const avant = fv.compteId; recolteBrouillon();
+      if ((avant === NOUVEAU) !== (fv.compteId === NOUVEAU)) dessine();
+    };
     const dic = root.querySelector('[data-dicter]');
     if (dic) dic.onclick = () => { if (dicteActive) arreteDictee(); else demarreDictee(); };
     const vid = root.querySelector('[data-vider-cr]');
@@ -1836,9 +1850,23 @@
 
     $('[data-save-visite]').forEach((b) => b.onclick = () => {
       const id = b.dataset.saveVisite;
+      let cpt = val('f_cpt');
+      if (cpt === NOUVEAU) {
+        const nom = val('f_nnom');
+        if (!nom) { toast('Indiquez le nom du nouveau compte'); return; }
+        // Deja connu sous ce nom ? On le reprend au lieu de creer un doublon.
+        let c = db.comptes.find((x) => sansAccent(x.nom) === sansAccent(nom));
+        if (!c) {
+          c = { id: uid(), nom: nom, type: val('f_ntype') || TYPES[0], statut: 'Prospect',
+            ville: val('f_nville'), dept: val('f_ndept'), telStd: '', emailStd: '',
+            taux: 0.06, notes: '', cartes: [], contact: '', tel: '', email: '' };
+          db.comptes.push(c);
+        }
+        cpt = c.id;
+      }
       const v = id ? db.visites.find((x) => x.id === id) : { id: uid() };
       Object.assign(v, {
-        compteId: val('f_cpt'), date: val('f_date') || auj(), type: val('f_ctype'),
+        compteId: cpt, date: val('f_date') || auj(), type: val('f_ctype'),
         rdv: val('f_rdv'), objet: val('f_objet'), cr: val('f_cr'), action: val('f_action'),
         actionDate: val('f_adate'), fait: val('f_fait') === 'oui'
       });
