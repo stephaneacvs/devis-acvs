@@ -242,11 +242,11 @@
 <script>
 (function () {
   const KEY = 'acvs-crm-v1';
-  const VERSION = 'v6.5';
+  const VERSION = 'v6.6';
   const root = document.getElementById('app');
 
   const TYPES = ['Installateur', 'Revendeur', 'Spécialiste poêle', 'Négoce matériaux', "Bureau d'études", 'Autre'];
-  const STATUTS = ['Prospect', 'Contact établi', 'En négociation', 'Client actif', 'Dormant', 'Perdu'];
+  const STATUTS = ['Prospect', 'Contact établi', 'En négociation', 'Client actif', 'Client pièces détachées', 'Dormant', 'Perdu'];
   const CONTACTS = ['Visite', 'Appel', 'Email', 'Salon', 'Relance', 'Formation'];
   const AFF_STATUTS = ['Devis', 'Commande', 'Facturé', 'Payé', 'Perdue'];
   const SIGNES = ['Commande', 'Facturé', 'Payé'];
@@ -661,11 +661,12 @@
   let fCartes = null;            // cartes cochees dans la modale
   const FAMILLES = {
     'Clients': ['Client actif'],
+    'Pièces détachées': ['Client pièces détachées'],
     'En cours': ['En négociation', 'Contact établi'],
     'Prospects': ['Prospect'],
     'Dormants': ['Dormant']
   };
-  const COULEUR = { 'Client actif': 'var(--pine)', 'En négociation': 'var(--amber)',
+  const COULEUR = { 'Client actif': 'var(--pine)', 'Client pièces détachées': '#5F9C86', 'En négociation': 'var(--amber)',
     'Contact établi': 'var(--amber)', 'Prospect': '#8C9490', 'Dormant': '#B9BEBB', 'Perdu': '#D6D9D7' };
 
   const normDept = (d) => {
@@ -794,6 +795,7 @@
       <div class="card">${carte(pts)}
         <div class="row" style="gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)">
           <span><b style="color:var(--pine)">●</b> client actif</span>
+          <span><b style="color:#5F9C86">●</b> pièces détachées</span>
           <span><b style="color:var(--amber)">●</b> en cours</span>
           <span><b style="color:#8C9490">●</b> prospect</span>
           <span><span style="color:var(--ember)">◯</span> plus de 90 jours sans visite</span>
@@ -864,7 +866,7 @@
             <div class="sub num" style="margin-top:3px">${dv ? 'Vu le ' + jjmm(dv) : 'Jamais rencontré'}${ca ? ' · ' + eur(ca) : ''}${(() => { const n = contactsDe(c.id).length; return n ? ' · ' + n + ' interlocuteur' + (n > 1 ? 's' : '') : ''; })()}</div>
             ${cartesDe(c).length ? `<div style="margin-top:5px;display:flex;gap:4px;flex-wrap:wrap">${cartesDe(c).map((m) => `<span class="tag carte">${esc(m)}</span>`).join('')}</div>` : ''}
           </div>
-          <span class="tag ${c.statut === 'Client actif' ? 'actif' : c.statut === 'En négociation' ? 'nego' : c.statut === 'Perdu' ? 'perdu' : ''}">${esc(c.statut)}</span>
+          <span class="tag ${c.statut === 'Client actif' || c.statut === 'Client pièces détachées' ? 'actif' : c.statut === 'En négociation' ? 'nego' : c.statut === 'Perdu' ? 'perdu' : ''}">${esc(c.statut)}</span>
         </div>`;
       }).join('') : `<div class="empty"><b>Aucun résultat</b>Modifiez la recherche ou le filtre.</div>`}</div>
       ${modeSelect && nbSel() ? barreSelection() : ''}
